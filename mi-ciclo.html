@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0d0b18"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Mi Ciclo"/>
+<title>Mi Ciclo — Diario de salud</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#0d0b18;--surface:#1a1525;--surface2:#12101e;--border:#2a1f3d;
+  --accent:#e8a0bf;--accent2:#a78bfa;--text:#e8e0f0;--muted:#5a4a7a;--faint:#3a2a5a;
+  --font-serif:'EB Garamond',serif;--font-mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-serif);max-width:430px;margin:0 auto;display:flex;flex-direction:column;position:relative;}
+
+/* scrollable main */
+#app{display:flex;flex-direction:column;height:100%;}
+#header{flex-shrink:0;background:linear-gradient(180deg,#1a0e2a,#0d0b18);border-bottom:1px solid var(--border);padding:16px 16px 0;position:relative;z-index:20;}
+#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:24px;}
+
+/* dots bg */
+body::before{content:'';position:fixed;inset:0;opacity:.022;background-image:radial-gradient(var(--accent) 1px,transparent 0);background-size:26px 26px;pointer-events:none;z-index:0;}
+
+/* HEADER */
+.hdr-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.hdr-title-sub{font-family:var(--font-mono);font-size:10px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;}
+.hdr-title{font-size:20px;font-weight:700;color:#f5eaff;}
+.btn-csv{background:transparent;border:1px solid #e8a0bf44;color:var(--accent);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;font-family:var(--font-mono);}
+.btn-back{background:transparent;border:none;color:var(--accent);font-size:28px;cursor:pointer;line-height:1;padding:0 4px;}
+
+/* TABS */
+.tabs{display:flex;border-top:1px solid var(--border);}
+.tab{flex:1;padding:10px 4px;font-size:12px;font-family:var(--font-mono);border:none;border-bottom:2px solid transparent;background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;}
+.tab.active{color:#f0d0ff;border-bottom-color:var(--accent);}
+
+/* MONTH NAV */
+.month-nav{display:flex;align-items:center;justify-content:space-between;padding:14px 20px 6px;}
+.btn-arrow{background:none;border:none;color:var(--accent);font-size:26px;cursor:pointer;}
+.month-name{font-size:17px;font-weight:700;color:#f5eaff;text-align:center;}
+.month-year{font-size:11px;color:#4a3a6a;font-family:var(--font-mono);text-align:center;}
+
+/* LEGEND */
+.legend{display:flex;gap:10px;padding:0 14px 10px;flex-wrap:wrap;}
+.legend-item{display:flex;align-items:center;gap:4px;font-size:9px;color:#4a3a6a;font-family:var(--font-mono);}
+.legend-dot{width:8px;height:8px;border-radius:2px;border:1px solid #ffffff22;}
+
+/* CALENDAR GRID */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);padding:0 10px;gap:3px;}
+.cal-hdr{text-align:center;font-size:9px;color:#3a2a5a;padding:2px 0;font-family:var(--font-mono);}
+.cal-day{aspect-ratio:1;border-radius:8px;border:1px solid var(--border);color:var(--text);font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative;transition:transform .1s;background:#13101e;}
+.cal-day:active{transform:scale(.93);}
+.cal-day.today{border:2px solid var(--accent);}
+.cal-day .temp-badge{font-size:7px;color:#a0f0c0;line-height:1;}
+.cal-day .note-dot{position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:50%;background:var(--accent);}
+
+/* FORM */
+.form-wrap{padding:14px 16px 20px;}
+.day-header{text-align:center;margin-bottom:16px;}
+.day-num{font-size:34px;font-weight:700;color:var(--accent);}
+.day-sub{font-size:13px;color:var(--muted);}
+
+.card{background:var(--surface);border-radius:14px;padding:14px 16px;border:1px solid var(--border);margin-bottom:14px;}
+.field-label{font-size:10px;letter-spacing:2.5px;color:var(--accent);font-family:var(--font-mono);margin-bottom:8px;text-transform:uppercase;}
+
+.seg-wrap{display:flex;flex-wrap:wrap;gap:6px;}
+.seg-btn{padding:7px 10px;border-radius:20px;font-size:12px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;transition:all .15s;font-family:var(--font-serif);}
+.seg-btn.active{border:1.5px solid var(--accent);color:#fff;}
+
+.chip{padding:7px 13px;border-radius:20px;font-size:12px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;transition:all .15s;}
+.chip.active{border:1.5px solid var(--accent);background:#3a1540;color:#f0d0ff;}
+
+input[type=number].temp-input{width:100%;background:var(--surface2);border:1px solid #3a2a5a;border-radius:10px;color:#f0d0ff;padding:11px 14px;font-size:18px;font-family:var(--font-mono);outline:none;}
+textarea.note-input{width:100%;background:var(--surface2);border:1px solid #3a2a5a;border-radius:10px;color:var(--text);padding:11px 14px;font-size:14px;font-family:var(--font-serif);resize:none;outline:none;}
+
+/* Toggle switch */
+.toggle-wrap{display:flex;align-items:center;gap:12px;}
+.toggle{width:44px;height:24px;border-radius:12px;border:none;cursor:pointer;position:relative;transition:background .2s;}
+.toggle .knob{position:absolute;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;}
+.toggle-label{font-size:13px;}
+
+/* Save/delete buttons */
+.action-row{display:flex;gap:10px;margin-top:4px;}
+.btn-save{flex:1;padding:14px;background:linear-gradient(135deg,#6d28d9,var(--accent));border:none;border-radius:12px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:var(--font-serif);}
+.btn-delete{padding:14px 16px;background:#200e18;border:1px solid #5a2030;border-radius:12px;color:#e05a6a;font-size:14px;cursor:pointer;}
+
+/* CHART */
+.chart-wrap{padding:14px 16px 20px;}
+.chart-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.chart-avg{font-family:var(--font-mono);font-size:12px;color:var(--accent);}
+.chart-box{background:var(--surface);border-radius:16px;padding:16px 8px 12px;border:1px solid var(--border);}
+.chart-empty{text-align:center;color:var(--muted);padding:60px 20px;font-size:14px;line-height:1.8;}
+.stats-row{display:flex;gap:8px;margin-top:14px;}
+.stat-card{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 6px;text-align:center;}
+.stat-val{font-size:16px;font-weight:700;color:#f0d0ff;font-family:var(--font-mono);}
+.stat-lbl{font-size:9px;color:var(--muted);font-family:var(--font-mono);letter-spacing:1px;}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;}
+.pill-btn{display:flex;flex-direction:column;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;min-width:40px;}
+.pill-day{font-size:9px;color:var(--muted);font-family:var(--font-mono);}
+.pill-temp{font-size:12px;font-weight:700;font-family:var(--font-mono);}
+.chart-hint{font-size:10px;color:#4a3a6a;font-family:var(--font-mono);margin-top:6px;text-align:center;}
+
+/* TOAST */
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#2a1f4a;border:1px solid #e8a0bf55;color:#f0d0ff;padding:9px 22px;border-radius:20px;font-size:13px;font-family:var(--font-mono);z-index:100;white-space:nowrap;opacity:0;transition:opacity .3s;pointer-events:none;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="hdr-top">
+      <div>
+        <div class="hdr-title-sub">MI CICLO</div>
+        <div class="hdr-title">Diario de salud</div>
+      </div>
+      <div id="hdr-actions"></div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div id="main"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Data ─────────────────────────────────────────────────────────────────
+const MONTHS=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const DAYS_S=["D","L","M","M","J","V","S"];
+const SANGRADO_O=["Sin sangrado","Manchado","Leve","Moderado","Abundante","Muy abundante"];
+const SANGRADO_C=["#1a1525","#5a1a3a","#8b2a5a","#c0305a","#e0105a","#ff0050"];
+const MOCO_O=["Sin moco","Seco","Pegajoso","Cremoso","Acuoso","Elástico"];
+const MOCO_I=["–","🔵","⚪","🟡","💧","🥚"];
+const SUENO_O=["N/A","Muy mal","Mal","Regular","Bien","Muy bien"];
+const SUENO_I=["–","😩","😞","😐","😊","🌟"];
+const CACA_O=["N/A","Estreñida","Dura","Normal","Blanda","Diarrea"];
+const CACA_I=["–","😣","🟤","✅","🌊","🚨"];
+const PELITOS_O=["Barbilla","Pezón","Mentón","Muchos"];
+const VARIOS_O=["Dolor pecho","Piel seca","Hinchada"];
+const DOLOR_O=["Sin dolor","Muy leve","Leve","Moderado","Intenso","Severo"];
+
+let state = {
+  view: "cal", // cal | form | chart
+  month: new Date().getMonth(),
+  year: new Date().getFullYear(),
+  selDay: null,
+  records: {},
+  form: emptyForm(),
+  chartInstance: null
+};
+
+function emptyForm(){return{temperatura:"",sangrado:0,moco:0,sueno:0,caca:0,castorOil:false,dolorEndo:0,pelitos:[],varios:[],nota:""};}
+
+function load(){try{const s=localStorage.getItem("ciclo-v3");if(s)state.records=JSON.parse(s);}catch{}}
+function save(){try{localStorage.setItem("ciclo-v3",JSON.stringify(state.records));}catch{}}
+function getDays(y,m){return new Date(y,m+1,0).getDate();}
+function getFirst(y,m){return new Date(y,m,1).getDay();}
+function dkey(y,m,d){return`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+function dayBg(rec){
+  if(!rec)return"#13101e";
+  if(rec.sangrado>0)return SANGRADO_C[rec.sangrado];
+  if(rec.dolorEndo>0)return["","#1a2a5a","#1a3a8a","#1a5ab0","#1a7ad0","#00aaff"][rec.dolorEndo];
+  if(rec.temperatura)return"#1a3a2a";
+  const any=rec.moco>0||rec.sueno>0||rec.caca>0||rec.castorOil||rec.pelitos?.length||rec.varios?.length;
+  return any?"#2a1f3d":"#13101e";
+}
+
+function hasData(rec){
+  if(!rec)return false;
+  return rec.temperatura||rec.sangrado>0||rec.moco>0||rec.sueno>0||rec.caca>0||rec.castorOil||rec.dolorEndo>0||rec.pelitos?.length||rec.varios?.length;
+}
+
+// ── Render header ────────────────────────────────────────────────────────
+function renderHeader(){
+  const actions=document.getElementById('hdr-actions');
+  const tabs=document.getElementById('tabs');
+  if(state.view==='form'){
+    actions.innerHTML=`<button class="btn-back" onclick="goBack()">←</button>`;
+    tabs.innerHTML='';
+    tabs.style.display='none';
+  } else {
+    actions.innerHTML=`<button class="btn-csv" onclick="exportCSV()">CSV</button>`;
+    tabs.style.display='flex';
+    tabs.innerHTML=`
+      <button class="tab ${state.view==='cal'?'active':''}" onclick="setView('cal')">📅 Calendario</button>
+      <button class="tab ${state.view==='chart'?'active':''}" onclick="setView('chart')">🌡️ Temperatura</button>
+    `;
+  }
+}
+
+// ── Views ────────────────────────────────────────────────────────────────
+function setView(v){state.view=v;render();}
+function goBack(){state.view='cal';render();}
+
+function render(){
+  renderHeader();
+  const main=document.getElementById('main');
+  if(state.view==='cal') main.innerHTML=renderCal();
+  else if(state.view==='form') main.innerHTML=renderForm();
+  else if(state.view==='chart'){ main.innerHTML=renderChartHTML(); renderChartCanvas(); }
+}
+
+// ── CALENDAR ─────────────────────────────────────────────────────────────
+function renderCal(){
+  const {year,month}=state;
+  const days=getDays(year,month);
+  const first=getFirst(year,month);
+  const today=new Date();
+
+  let cells='';
+  DAYS_S.forEach(d=>cells+=`<div class="cal-hdr">${d}</div>`);
+  for(let i=0;i<first;i++) cells+=`<div></div>`;
+  for(let d=1;d<=days;d++){
+    const k=dkey(year,month,d);
+    const rec=state.records[k];
+    const isToday=d===today.getDate()&&month===today.getMonth()&&year===today.getFullYear();
+    const bg=dayBg(rec);
+    let inner=`${d}`;
+    if(rec?.temperatura) inner+=`<span class="temp-badge">${rec.temperatura}°</span>`;
+    if(rec?.nota) inner+=`<span class="note-dot"></span>`;
+    cells+=`<button class="cal-day${isToday?' today':''}" style="background:${bg}" onclick="openDay(${d})">${inner}</button>`;
+  }
+
+  return`
+  <div style="padding:0 0 20px">
+    <div class="month-nav">
+      <button class="btn-arrow" onclick="prevMonth()">‹</button>
+      <div><div class="month-name">${MONTHS[month]}</div><div class="month-year">${year}</div></div>
+      <button class="btn-arrow" onclick="nextMonth()">›</button>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#c0305a"></div>Sangrado</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1a7ad0"></div>Dolor endo</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1a3a2a"></div>Temperatura</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#2a1f3d"></div>Otros</div>
+    </div>
+    <div class="cal-grid">${cells}</div>
+  </div>`;
+}
+
+function prevMonth(){
+  if(state.month===0){state.month=11;state.year--;}else state.month--;
+  render();
+}
+function nextMonth(){
+  if(state.month===11){state.month=0;state.year++;}else state.month++;
+  render();
+}
+
+// ── FORM ─────────────────────────────────────────────────────────────────
+function openDay(d){
+  state.selDay=d;
+  const k=dkey(state.year,state.month,d);
+  state.form=state.records[k]?{...emptyForm(),...state.records[k]}:emptyForm();
+  state.view='form';render();
+}
+
+function renderSeg(id,opts,val,colors,icons){
+  return opts.map((o,i)=>{
+    const active=val===i;
+    const bg=colors?(active?colors[i]:'#12101e'):(active?'#6d28d9':'#12101e');
+    const icon=icons?`${icons[i]} `:'';
+    return`<button class="seg-btn${active?' active':''}" style="background:${bg}" onclick="setSeg('${id}',${i})">${icon}${o}</button>`;
+  }).join('');
+}
+
+function renderChips(id,opts,arr){
+  return opts.map(o=>`<button class="chip${arr?.includes(o)?' active':''}" onclick="toggleChip('${id}','${o}')">${o}</button>`).join('');
+}
+
+function renderForm(){
+  const {form,selDay,month,year}=state;
+  const hasRec=!!state.records[dkey(year,month,selDay)];
+  return`
+  <div class="form-wrap">
+    <div class="day-header">
+      <div class="day-num">${selDay}</div>
+      <div class="day-sub">${MONTHS[month]} ${year}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">🌡️ Temperatura basal (°C)</div>
+      <input type="number" step="0.01" min="35" max="42" class="temp-input" value="${form.temperatura}" placeholder="ej. 36.45" oninput="setField('temperatura',this.value)"/>
+    </div>
+
+    <div class="card">
+      <div class="field-label">🩸 Sangrado</div>
+      <div class="seg-wrap">${renderSeg('sangrado',SANGRADO_O,form.sangrado,SANGRADO_C)}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">💧 Moco cervical</div>
+      <div class="seg-wrap">${renderSeg('moco',MOCO_O,form.moco,null,MOCO_I)}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">🌙 Sueño</div>
+      <div class="seg-wrap">${renderSeg('sueno',SUENO_O,form.sueno,null,SUENO_I)}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">💩 Tránsito intestinal</div>
+      <div class="seg-wrap">${renderSeg('caca',CACA_O,form.caca,null,CACA_I)}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">🫒 Castor oil hoy</div>
+      <div class="toggle-wrap">
+        <button class="toggle" style="background:${form.castorOil?'#6d28d9':'#2a1f3d'}" onclick="toggleCastor()">
+          <div class="knob" style="left:${form.castorOil?'22px':'2px'}"></div>
+        </button>
+        <span class="toggle-label" style="color:${form.castorOil?'#f0d0ff':'#5a4a7a'}">${form.castorOil?'Sí ✓':'No'}</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">😣 Dolor endometriosis</div>
+      <div class="seg-wrap">${renderSeg('dolorEndo',DOLOR_O,form.dolorEndo)}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">🪒 Pelo (cara / cuerpo)</div>
+      <div class="seg-wrap">${renderChips('pelitos',PELITOS_O,form.pelitos)}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">📋 Otros síntomas</div>
+      <div class="seg-wrap">${renderChips('varios',VARIOS_O,form.varios)}</div>
+    </div>
+
+    <div class="card">
+      <div class="field-label">📝 Nota libre</div>
+      <textarea class="note-input" rows="3" placeholder="¿Algo más que quieras anotar?" oninput="setField('nota',this.value)">${form.nota}</textarea>
+    </div>
+
+    <div class="action-row">
+      <button class="btn-save" onclick="saveDay()">Guardar</button>
+      ${hasRec?`<button class="btn-delete" onclick="deleteDay()">🗑</button>`:''}
+    </div>
+  </div>`;
+}
+
+function setField(k,v){state.form[k]=v;}
+function setSeg(k,v){state.form[k]=v;render();}
+function toggleCastor(){state.form.castorOil=!state.form.castorOil;render();}
+function toggleChip(k,v){
+  const arr=state.form[k]||[];
+  state.form[k]=arr.includes(v)?arr.filter(x=>x!==v):[...arr,v];
+  render();
+}
+
+function saveDay(){
+  const k=dkey(state.year,state.month,state.selDay);
+  state.records[k]=state.form;save();
+  showToast('✓ Guardado');state.view='cal';render();
+}
+function deleteDay(){
+  const k=dkey(state.year,state.month,state.selDay);
+  delete state.records[k];save();
+  showToast('Eliminado');state.view='cal';render();
+}
+
+// ── CHART ────────────────────────────────────────────────────────────────
+function getChartData(){
+  const {year,month}=state;
+  const days=getDays(year,month);
+  return Array.from({length:days},(_,i)=>{
+    const d=i+1,rec=state.records[dkey(year,month,d)];
+    const t=rec?.temperatura?parseFloat(rec.temperatura):null;
+    return{dia:d,temp:(t&&!isNaN(t))?t:null,sangrado:rec?.sangrado||0};
+  }).filter(x=>x.temp!==null);
+}
+
+function renderChartHTML(){
+  const data=getChartData();
+  const {year,month}=state;
+  const temps=data.map(x=>x.temp);
+  const avg=temps.length?(temps.reduce((a,b)=>a+b,0)/temps.length).toFixed(2):null;
+
+  let statsHTML='';
+  if(temps.length){
+    statsHTML=`
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-val">${Math.min(...temps).toFixed(2)}°</div><div class="stat-lbl">Mínima</div></div>
+      <div class="stat-card"><div class="stat-val">${avg}°</div><div class="stat-lbl">Promedio</div></div>
+      <div class="stat-card"><div class="stat-val">${Math.max(...temps).toFixed(2)}°</div><div class="stat-lbl">Máxima</div></div>
+    </div>
+    <div class="pills">${data.map(({dia,temp,sangrado})=>`
+      <button class="pill-btn" onclick="openDay(${dia})">
+        <span class="pill-day">${dia}</span>
+        <span class="pill-temp" style="color:${sangrado>0?'#e0105a':'#e8a0bf'}">${temp}°</span>
+        ${sangrado>0?'<span style="font-size:8px">🩸</span>':''}
+      </button>`).join('')}
+    </div>`;
+  }
+
+  const chartArea=temps.length
+    ?`<div class="chart-box"><canvas id="tempChart" height="200"></canvas></div><div class="chart-hint">🔴 puntos rojos = días con sangrado</div>`
+    :`<div class="chart-empty">No hay temperaturas registradas.<br><span style="font-size:12px;color:#3a2a5a">Registra temperaturas desde el calendario.</span></div>`;
+
+  return`
+  <div class="chart-wrap">
+    <div class="chart-nav">
+      <div>
+        <button class="btn-arrow" onclick="prevMonth()">‹</button>
+        <span style="font-size:15px;color:#f5eaff;margin:0 8px">${MONTHS[month]} ${year}</span>
+        <button class="btn-arrow" onclick="nextMonth()">›</button>
+      </div>
+      ${avg?`<div class="chart-avg">prom. ${avg}°</div>`:''}
+    </div>
+    ${chartArea}
+    ${statsHTML}
+  </div>`;
+}
+
+function renderChartCanvas(){
+  const data=getChartData();
+  if(!data.length)return;
+  const temps=data.map(x=>x.temp);
+  const avg=temps.length?(temps.reduce((a,b)=>a+b,0)/temps.length):null;
+
+  setTimeout(()=>{
+    const canvas=document.getElementById('tempChart');
+    if(!canvas)return;
+    if(state.chartInstance){state.chartInstance.destroy();state.chartInstance=null;}
+    const ctx=canvas.getContext('2d');
+
+    const pointColors=data.map(d=>d.sangrado>0?'#e0105a':'#e8a0bf');
+    const pointRadius=data.map(d=>d.sangrado>0?5:3);
+
+    state.chartInstance=new Chart(ctx,{
+      type:'line',
+      data:{
+        labels:data.map(d=>d.dia),
+        datasets:[{
+          data:data.map(d=>d.temp),
+          borderColor:'#e8a0bf',
+          borderWidth:2.5,
+          pointBackgroundColor:pointColors,
+          pointRadius:pointRadius,
+          pointHoverRadius:6,
+          tension:0.3,
+          fill:false
+        },{
+          data:avg?data.map(()=>avg):null,
+          borderColor:'#e8a0bf33',
+          borderWidth:1,
+          borderDash:[5,3],
+          pointRadius:0,
+          fill:false
+        }]
+      },
+      options:{
+        responsive:true,
+        plugins:{legend:{display:false},tooltip:{
+          backgroundColor:'#1a1525',borderColor:'#e8a0bf44',borderWidth:1,
+          titleColor:'#e8a0bf',bodyColor:'#f0d0ff',
+          callbacks:{title:i=>`Día ${i[0].label}`,label:i=>`${i.raw}°C`}
+        }},
+        scales:{
+          x:{ticks:{color:'#5a4a7a',font:{family:'JetBrains Mono',size:9}},grid:{color:'#2a1f3d'},border:{color:'#2a1f3d'}},
+          y:{ticks:{color:'#5a4a7a',font:{family:'JetBrains Mono',size:9},callback:v=>`${v}°`},grid:{color:'#2a1f3d'},border:{color:'transparent'}}
+        }
+      }
+    });
+  },50);
+}
+
+// ── EXPORT CSV ───────────────────────────────────────────────────────────
+function exportCSV(){
+  const rows=[["Fecha","Temperatura","Sangrado","Moco","Sueño","Caca","Castor Oil","Dolor endo","Pelitos","Varios","Nota"]];
+  Object.entries(state.records).sort().forEach(([date,r])=>rows.push([
+    date,r.temperatura||'',SANGRADO_O[r.sangrado||0],MOCO_O[r.moco||0],
+    SUENO_O[r.sueno||0],CACA_O[r.caca||0],r.castorOil?'Sí':'No',
+    DOLOR_O[r.dolorEndo||0],(r.pelitos||[]).join(';'),(r.varios||[]).join(';'),r.nota||''
+  ]));
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
+  a.download=`ciclo-${state.year}-${String(state.month+1).padStart(2,'0')}.csv`;
+  a.click();showToast('📥 CSV exportado');
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────
+load();render();
+</script>
+</body>
+</html>
